@@ -1,0 +1,1407 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>夢幻電玩小鎮</title>
+
+<!-- 使用老師提供的 Three.js，不使用 CDN -->
+<script type="importmap">
+{"imports":{"three":"./lib/three.module.js"}}
+</script>
+
+<style>
+/* 整體介面 */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{
+  margin:0;
+  overflow:hidden;
+  background:#cce8f5;
+  font-family:"Microsoft JhengHei","PingFang TC",sans-serif;
+  touch-action:none;
+  user-select:none;
+}
+canvas{display:block}
+button{font-family:inherit;cursor:pointer;font-weight:bold;border:0}
+.panel{
+  background:#fffdf5f2;
+  color:#564669;
+  border:2px solid white;
+  border-radius:20px;
+  box-shadow:0 6px 24px #47345b22;
+}
+#header{
+  position:fixed;
+  top:16px;left:16px;
+  padding:15px 20px;
+  z-index:10;
+}
+#header h1{font-size:22px;margin:0 0 5px;color:#8061a6}
+#header small{color:#9485aa;letter-spacing:1px}
+#mission{
+  position:fixed;
+  top:16px;right:16px;
+  width:205px;padding:15px;
+  z-index:10;
+}
+#mission p{font-size:14px;margin:9px 0}
+.track{
+  height:9px;background:#eae1f1;
+  border-radius:10px;overflow:hidden
+}
+#progress{height:100%;width:0;background:#a98ace;transition:.5s}
+#mapPanel{
+  position:fixed;
+  top:165px;right:16px;
+  padding:9px;z-index:10;
+  text-align:center;font-size:12px
+}
+#map{border-radius:12px;margin-top:5px}
+#hint{
+  position:fixed;
+  bottom:28px;left:50%;
+  transform:translateX(-50%);
+  background:#514367eb;color:white;
+  padding:13px 22px;border-radius:30px;
+  max-width:92%;width:max-content;
+  text-align:center;z-index:12;font-size:15px
+}
+#guide{
+  position:fixed;
+  bottom:18px;left:18px;
+  padding:12px 16px;
+  line-height:1.8;font-size:13px;z-index:10
+}
+.soft{
+  padding:11px 18px;
+  background:#a387ca;color:white;
+  border-radius:14px
+}
+#customButton{position:fixed;top:105px;left:16px;z-index:15}
+#custom{
+  display:none;position:fixed;
+  top:155px;left:16px;
+  padding:16px;width:205px;z-index:30
+}
+.colors{display:flex;gap:8px;margin:10px 0 15px}
+.swatch{
+  width:32px;height:32px;border-radius:50%;
+  border:3px solid white;
+  box-shadow:0 0 0 1px #b9afc6
+}
+
+/* 手機操作 */
+#mobile{
+  display:none;
+  position:fixed;inset:0;
+  pointer-events:none;z-index:20
+}
+#pad{
+  position:absolute;left:15px;bottom:20px;
+  display:grid;
+  grid-template-columns:repeat(3,48px);
+  grid-template-rows:repeat(3,48px);
+  gap:5px
+}
+.control{
+  pointer-events:auto;touch-action:none;
+  background:#786097df;color:white;
+  border:2px solid white;
+  border-radius:15px;font-size:23px
+}
+.control:active{background:#c5a7e1}
+.up{grid-column:2;grid-row:1}
+.left{grid-column:1;grid-row:2}
+.right{grid-column:3;grid-row:2}
+.down{grid-column:2;grid-row:3}
+#openButton{
+  position:absolute;right:22px;bottom:45px;
+  width:74px;height:74px;
+  border-radius:50%;
+  background:#df91b1;color:white;
+  border:3px solid white;
+  pointer-events:auto;font-size:23px
+}
+#openButton small{display:block;font-size:11px}
+
+/* 電玩店內的遊戲 */
+#gameScreen{
+  display:none;position:fixed;
+  inset:0;background:#241b36;z-index:100
+}
+#gameFrame{width:100%;height:100%;border:0}
+
+/* 過關結果 */
+#result{
+  display:none;position:fixed;
+  top:20px;left:50%;
+  transform:translateX(-50%);
+  width:340px;max-width:94%;
+  padding:23px;text-align:center;z-index:50
+}
+#result h2{color:#9070b8;margin:10px}
+#resultScore{font-size:35px;color:#ca9645;font-weight:bold}
+.confetti{
+  position:fixed;top:-20px;width:10px;height:15px;
+  pointer-events:none;z-index:60;
+  animation:fall 3s linear forwards
+}
+@keyframes fall{
+  to{transform:translateY(110vh) rotate(720deg);opacity:0}
+}
+
+/* 手機畫面適應 */
+@media(max-width:900px),(pointer:coarse){
+  #mobile{display:block}
+  #guide{display:none}
+  #header{top:8px;left:8px;padding:10px}
+  #header h1{font-size:15px}
+  #header small{font-size:9px}
+  #mission{top:8px;right:8px;width:120px;padding:9px;font-size:12px}
+  #mission p{font-size:11px}
+  #mapPanel{top:132px;right:8px;padding:5px}
+  #map{width:85px;height:85px}
+  #customButton{top:76px;left:8px;font-size:12px}
+  #custom{top:120px;left:8px}
+  #hint{top:235px;bottom:auto;font-size:12px;padding:10px 14px}
+}
+</style>
+</head>
+
+<body>
+
+<div id="header" class="panel">
+  <h1>🎮 夢幻電玩小鎮</h1>
+  <small>DREAM ARCADE TOWN</small>
+</div>
+
+<div id="mission" class="panel">
+  <b>✦ 探索任務</b>
+  <p id="missionText">尋找紫色電玩店</p>
+  <p id="scoreText">目前得分：0 / 3</p>
+  <div class="track"><div id="progress"></div></div>
+</div>
+
+<div id="mapPanel" class="panel">
+  小鎮地圖
+  <canvas id="map" width="160" height="160"></canvas>
+</div>
+
+<button id="customButton" class="soft">✦ 角色造型</button>
+
+<div id="custom" class="panel">
+  <b>選擇髮色</b>
+  <div class="colors">
+    <button class="swatch" data-part="hair" data-color="#604638" style="background:#604638"></button>
+    <button class="swatch" data-part="hair" data-color="#dfb981" style="background:#dfb981"></button>
+    <button class="swatch" data-part="hair" data-color="#393141" style="background:#393141"></button>
+    <button class="swatch" data-part="hair" data-color="#cf8ca6" style="background:#cf8ca6"></button>
+  </div>
+  <b>選擇衣服</b>
+  <div class="colors">
+    <button class="swatch" data-part="shirt" data-color="#bca5dd" style="background:#bca5dd"></button>
+    <button class="swatch" data-part="shirt" data-color="#a1ccb7" style="background:#a1ccb7"></button>
+    <button class="swatch" data-part="shirt" data-color="#eeaaa8" style="background:#eeaaa8"></button>
+    <button class="swatch" data-part="shirt" data-color="#92b9db" style="background:#92b9db"></button>
+  </div>
+  <button id="closeCustom" class="soft">完成造型</button>
+</div>
+
+<div id="hint">歡迎來到小鎮！</div>
+
+<div id="guide" class="panel">
+  <b>操作方式</b><br>
+  ↑ ↓ / W S：前進、後退<br>
+  ← → / A D：左右轉向<br>
+  E：開門、進入電玩店
+</div>
+
+<div id="mobile">
+  <div id="pad">
+    <button class="control up" data-key="ArrowUp">↑</button>
+    <button class="control left" data-key="ArrowLeft">←</button>
+    <button class="control right" data-key="ArrowRight">→</button>
+    <button class="control down" data-key="ArrowDown">↓</button>
+  </div>
+  <button id="openButton">E<small>開門</small></button>
+</div>
+
+<div id="gameScreen">
+  <iframe id="gameFrame" title="夢幻電玩闖關"></iframe>
+</div>
+
+<div id="result" class="panel">
+  <div style="font-size:52px">🏆</div>
+  <h2>闖關完成！</h2>
+  <p>成功取得三枚知識徽章</p>
+  <div id="resultScore">3 / 3 分</div>
+  <p>你是小鎮的知識冒險家！</p>
+  <button id="closeResult" class="soft">繼續探索</button>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+
+/* 一、建立場景、光線與相機 */
+
+const $=id=>document.getElementById(id);
+const scene=new THREE.Scene();
+
+scene.background=new THREE.Color(0xcce8f5);
+scene.fog=new THREE.Fog(0xcce8f5,45,100);
+
+const camera=new THREE.PerspectiveCamera(
+  58,innerWidth/innerHeight,.1,150
+);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+if(THREE.ACESFilmicToneMapping!==undefined){
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.2;
+}
+
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(
+  0xfff7ef,0x9cb58d,2
+));
+
+const sun=new THREE.DirectionalLight(0xfff1d8,2.3);
+
+sun.position.set(-16,30,20);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+
+sun.shadow.camera.left=-28;
+sun.shadow.camera.right=28;
+sun.shadow.camera.top=28;
+sun.shadow.camera.bottom=-28;
+sun.shadow.normalBias=.035;
+
+scene.add(sun);
+
+const clock=new THREE.Clock();
+const colliders=[];
+const keys={};
+
+let state="town";
+let facing=Math.PI;
+let walkTime=0;
+let animationTime=0;
+let completed=false;
+let finalScore=0;
+
+const shopX=11;
+const shopZ=-10;
+const doorZ=-6.45;
+
+let arcadeDoor;
+
+/* 二、建立基本幾何模型 */
+
+function mat(color){
+  return new THREE.MeshStandardMaterial({
+    color,roughness:.82
+  });
+}
+
+function model(geometry,color,x,y,z,parent=scene){
+  const m=new THREE.Mesh(
+    geometry,
+    color&&color.isMaterial?color:mat(color)
+  );
+
+  m.position.set(x,y,z);
+  m.castShadow=true;
+  m.receiveShadow=true;
+  parent.add(m);
+
+  return m;
+}
+
+function box(w,h,d,c,x,y,z,p=scene){
+  return model(
+    new THREE.BoxGeometry(w,h,d),
+    c,x,y,z,p
+  );
+}
+
+function ball(r,c,x,y,z,p=scene){
+  return model(
+    new THREE.SphereGeometry(r,20,16),
+    c,x,y,z,p
+  );
+}
+
+function oval(rx,ry,rz,c,x,y,z,p=scene){
+  const m=ball(1,c,x,y,z,p);
+  m.scale.set(rx,ry,rz);
+  return m;
+}
+
+function cyl(rt,rb,h,c,x,y,z,p=scene){
+  return model(
+    new THREE.CylinderGeometry(rt,rb,h,16),
+    c,x,y,z,p
+  );
+}
+
+function collider(x,z,w,d){
+  colliders.push({
+    minX:x-w/2,maxX:x+w/2,
+    minZ:z-d/2,maxZ:z+d/2
+  });
+}
+
+/* 三、建立草地、道路及人行道 */
+
+box(40,.3,40,0xb0d39b,0,-.15,0);
+box(40.5,.8,40.5,0x97ac81,0,-.7,0);
+
+box(40,.04,6,0x929ba5,0,.025,0);
+box(6,.04,40,0x929ba5,0,.028,0);
+
+for(const side of [-1,1]){
+  box(40,.09,.9,0xefe3d0,0,.045,side*3.5);
+  box(.9,.09,40,0xefe3d0,side*3.5,.045,0);
+}
+
+for(let i=-18;i<=18;i+=3){
+  if(Math.abs(i)>3){
+    box(1.4,.015,.1,0xfff6d8,i,.055,0);
+    box(.1,.015,1.4,0xfff6d8,0,.055,i);
+  }
+}
+
+for(let i=0;i<7;i++){
+  box(.4,.015,1.8,0xffffff,-2.5+i*.8,.06,4.8);
+}
+
+/* 四、製作中文招牌 */
+
+function sign(title,sub,bg,fg){
+  const c=document.createElement("canvas");
+  c.width=1024;
+  c.height=256;
+
+  const ctx=c.getContext("2d");
+
+  ctx.fillStyle=bg;
+  ctx.fillRect(0,0,1024,256);
+
+  ctx.strokeStyle="#fff4eb";
+  ctx.lineWidth=8;
+  ctx.strokeRect(16,16,992,224);
+
+  ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.fillStyle=fg;
+
+  ctx.font="bold 90px sans-serif";
+  ctx.fillText(title,512,100);
+
+  ctx.font="bold 35px sans-serif";
+  ctx.fillText(sub,512,190);
+
+  const texture=new THREE.CanvasTexture(c);
+
+  if(THREE.SRGBColorSpace!==undefined){
+    texture.colorSpace=THREE.SRGBColorSpace;
+  }
+
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(5,1.25),
+    new THREE.MeshBasicMaterial({
+      map:texture,toneMapped:false
+    })
+  );
+}
+
+/* 五、花朵與花盆 */
+
+function flower(x,y,z,c,p=scene){
+  cyl(.025,.025,.32,0x68995e,x,y+.16,z,p);
+
+  for(let i=0;i<5;i++){
+    const a=i*Math.PI*2/5;
+
+    ball(
+      .085,c,
+      x+Math.cos(a)*.1,
+      y+.35+Math.sin(a)*.1,
+      z,p
+    );
+  }
+
+  ball(.065,0xffda79,x,y+.35,z+.06,p);
+}
+
+function pot(x,z,p=scene){
+  cyl(.3,.23,.42,0xc38b74,x,.21,z,p);
+  cyl(.32,.32,.08,0xe2b397,x,.4,z,p);
+
+  flower(x-.12,.42,z,0xf0a2b9,p);
+  flower(x+.12,.48,z,0xf9d784,p);
+}
+
+/* 六、建立三棟特色房屋 */
+
+function house(x,z,wall,roofColor,title,sub){
+  const g=new THREE.Group();
+  g.position.set(x,0,z);
+  scene.add(g);
+
+  box(7.5,.2,7.5,0xf5e6d5,0,.1,0,g);
+  box(7,4.5,7,wall,0,2.4,0,g);
+  box(7.6,.25,7.6,0xfff4e5,0,4.7,0,g);
+
+  const roof=model(
+    new THREE.ConeGeometry(5.5,2.5,4),
+    roofColor,0,5.95,0,g
+  );
+
+  roof.rotation.y=Math.PI/4;
+
+  box(.7,1.5,.7,0xb88f7c,2,6,-1,g);
+  box(.95,.2,.95,0x9b7769,2,6.8,-1,g);
+
+  box(1.8,2.65,.18,0xfff2e0,0,1.45,3.55,g);
+  box(1.45,2.4,.2,0x947363,0,1.35,3.67,g);
+  box(1.05,.8,.05,0xaed5e1,0,1.95,3.79,g);
+
+  ball(.09,0xf0cb7f,.48,1.25,3.84,g);
+
+  for(const side of [-1,1]){
+    const wx=side*2.25;
+
+    box(.18,4.3,.2,0xffefdc,side*3.4,2.4,3.55,g);
+    box(1.8,1.6,.2,0xfff9ef,wx,2.8,3.58,g);
+    box(1.5,1.3,.22,0xa7d3e3,wx,2.8,3.62,g);
+    box(.1,1.5,.25,0xffffff,wx,2.8,3.74,g);
+    box(1.6,.1,.25,0xffffff,wx,2.8,3.74,g);
+    box(1.7,.25,.5,0xb88c72,wx,2.03,3.83,g);
+
+    for(let i=0;i<4;i++){
+      flower(
+        wx-.55+i*.36,2.16,3.88,
+        i%2?0xf5d784:0xeca2bd,g
+      );
+    }
+  }
+
+  for(let i=0;i<9;i++){
+    const a=box(
+      .7,.14,1.1,
+      i%2?roofColor:0xfff2e1,
+      -2.8+i*.7,3.7,4,g
+    );
+
+    a.rotation.x=.16;
+  }
+
+  const s=sign(title,sub,"#786574","#fff8ee");
+
+  s.position.set(0,4.27,3.64);
+  s.scale.set(.94,.7,1);
+  g.add(s);
+
+  pot(-1.4,4.2,g);
+  pot(1.4,4.2,g);
+
+  collider(x,z,7.5,7.5);
+}
+
+house(-11,-10,0xf2c0cb,0xce8ba1,"甜點屋","SWEET HOUSE");
+house(-11,11,0xf3d99d,0xbb906b,"咖啡廳","COFFEE SHOP");
+house(11,11,0xaed7ca,0x78a89b,"便利商店","MINI MART");
+
+/* 七、電玩店與可旋轉的門 */
+
+function arcade(){
+  const g=new THREE.Group();
+  g.position.set(shopX,0,shopZ);
+  scene.add(g);
+
+  const purple=0x655080;
+  const trim=0xcbb3df;
+
+  box(9,.18,8,0xded0e9,0,.09,0,g);
+
+  // 建立牆壁並保留真正的門口
+  box(8,5,.3,purple,0,2.5,-3.35,g);
+  box(.3,5,7,purple,-3.85,2.5,0,g);
+  box(.3,5,7,purple,3.85,2.5,0,g);
+  box(2.8,5,.3,purple,-2.6,2.5,3.35,g);
+  box(2.8,5,.3,purple,2.6,2.5,3.35,g);
+  box(2.4,2.15,.3,purple,0,3.925,3.35,g);
+
+  box(8.5,.3,7.5,trim,0,5.1,0,g);
+  box(8.8,.4,7.8,0x4f3b67,0,5.4,0,g);
+
+  // 門框
+  box(.18,2.95,.4,trim,-1.25,1.48,3.55,g);
+  box(.18,2.95,.4,trim,1.25,1.48,3.55,g);
+  box(2.7,.2,.4,trim,0,2.95,3.55,g);
+
+  // 門板以左側門軸為中心轉動
+  arcadeDoor=new THREE.Group();
+  arcadeDoor.position.set(-1.15,.1,3.53);
+  g.add(arcadeDoor);
+
+  box(2.3,2.7,.13,0xe5cce9,1.15,1.35,0,arcadeDoor);
+  box(1.8,1.65,.15,0x9fc8da,1.15,1.75,.025,arcadeDoor);
+  ball(.11,0xf1cf89,2.02,1.1,.15,arcadeDoor);
+
+  const reflection=box(
+    .07,1.1,.02,0xe9f6ff,
+    .85,1.85,.11,arcadeDoor
+  );
+
+  reflection.rotation.z=-.3;
+
+  // 電玩店招牌
+  const s=sign(
+    "GAME 電玩店",
+    "ARCADE • PLAY • FUN",
+    "#3b2b53",
+    "#ffc1e7"
+  );
+
+  s.position.set(0,4.25,3.58);
+  s.scale.set(1.37,1.1,1);
+  g.add(s);
+
+  // 大型遊戲手把
+  const pad=new THREE.Group();
+  pad.position.set(0,6.1,3);
+  g.add(pad);
+
+  oval(1.6,.6,.35,0xf5d8eb,0,0,0,pad);
+  oval(.7,.85,.38,0xf5d8eb,-1.15,-.2,0,pad);
+  oval(.7,.85,.38,0xf5d8eb,1.15,-.2,0,pad);
+
+  box(.7,.2,.12,0x6c567d,-.85,0,.34,pad);
+  box(.2,.7,.12,0x6c567d,-.85,0,.34,pad);
+
+  [
+    [.8,.25,0xeaa5be],
+    [1.1,0,0x9fcebd],
+    [.5,0,0xf4d483],
+    [.8,-.25,0x9db7d9]
+  ].forEach(b=>{
+    ball(.15,b[2],b[0],b[1],.34,pad);
+  });
+
+  // 櫥窗內擺放電動遊戲機
+  for(const side of [-1,1]){
+    const x=side*2.6;
+
+    box(2.1,2.1,.2,trim,x,2,3.55,g);
+    box(1.8,1.8,.22,0x9bb8cf,x,2,3.6,g);
+
+    box(.95,1.4,.24,
+      side===-1?0xe8a2c6:0xf2ce85,
+      x,1.85,3.74,g
+    );
+
+    box(.7,.55,.05,0x534b69,x,2.12,3.89,g);
+    box(.75,.12,.25,0xffe3be,x,1.67,3.9,g);
+
+    ball(.09,0xe894aa,x-.2,1.79,3.96,g);
+    ball(.08,0xa0cbbb,x+.2,1.79,3.96,g);
+
+    pot(side*3.3,4.1,g);
+  }
+
+  box(2.7,.04,1.5,0xe1a1c8,0,.05,4.4,g);
+
+  collider(shopX,shopZ,8,7.1);
+}
+
+arcade();
+
+/* 八、美化小鎮環境 */
+
+function tree(x,z,color){
+  cyl(.19,.29,1.8,0xa17f60,x,.9,z);
+
+  oval(1.05,1.25,1.05,color,x,2.2,z);
+  oval(.7,.9,.7,color,x-.65,1.95,z+.15);
+  oval(.75,.9,.75,color,x+.6,2.1,z);
+
+  for(let i=0;i<5;i++){
+    const a=i*1.25;
+
+    ball(.13,0xf3c4cc,
+      x+Math.cos(a)*.85,
+      2.35+Math.sin(i)*.45,
+      z+Math.sin(a)*.85
+    );
+  }
+
+  collider(x,z,.6,.6);
+}
+
+[
+  [-17,-16],[-5,-16],[5,-16],[17,-16],
+  [-17,16],[-5,16],[5,16],[17,16],
+  [-17,-5],[-17,5],[17,-5],[17,5]
+].forEach((p,i)=>{
+  tree(p[0],p[1],[0x83bb8c,0xa6c998,0xe5b0c1][i%3]);
+});
+
+// 路燈
+function lamp(x,z){
+  cyl(.075,.12,3,0x747080,x,1.5,z);
+  cyl(.3,.4,.15,0x747080,x,.075,z);
+  ball(.3,0xffedb9,x,3.15,z);
+  cyl(.32,.42,.15,0x747080,x,3.48,z);
+
+  collider(x,z,.3,.3);
+}
+
+[
+  [-4.4,-5],[4.4,-5],
+  [-4.4,5],[4.4,5],
+  [-15,-3.9],[15,3.9]
+].forEach(p=>lamp(...p));
+
+// 花圃
+for(const x of [-8,-14,8,14]){
+  box(2.3,.2,1.4,0xc29a7b,x,.1,-5);
+
+  for(let i=0;i<5;i++){
+    flower(x-.8+i*.4,.2,-5,
+      [0xf1b0c5,0xf7dc92,0xf9e9dc][i%3]);
+  }
+}
+
+// 長椅
+for(const x of [-9,9]){
+  box(2,.15,.7,0xc8a07e,x,.55,5);
+  box(2,.5,.15,0xc8a07e,x,.9,4.7);
+  box(.15,.5,.5,0x797583,x-.75,.25,5);
+  box(.15,.5,.5,0x797583,x+.75,.25,5);
+
+  collider(x,5,2,.7);
+}
+
+// 小鎮邊界圍欄
+for(let i=-19;i<=19;i+=2){
+  box(.17,.85,.17,0xfff5e6,i,.42,-19.8);
+  box(.17,.85,.17,0xfff5e6,i,.42,19.8);
+  box(.17,.85,.17,0xfff5e6,-19.8,.42,i);
+  box(.17,.85,.17,0xfff5e6,19.8,.42,i);
+}
+
+for(const y of [.3,.65]){
+  box(39.6,.12,.12,0xfff5e6,0,y,-19.8);
+  box(39.6,.12,.12,0xfff5e6,0,y,19.8);
+  box(.12,.12,39.6,0xfff5e6,-19.8,y,0);
+  box(.12,.12,39.6,0xfff5e6,19.8,y,0);
+}
+
+/* 九、製作精緻 Q 版主角 */
+
+const player=new THREE.Group();
+scene.add(player);
+
+player.position.set(0,0,6);
+player.rotation.y=facing;
+
+const skin=mat(0xffd6bb);
+const hair=mat(0x604638);
+const shirt=mat(0xbca5dd);
+const pants=mat(0x8ca9c4);
+
+// 身體、衣領與衣服細節
+oval(.44,.53,.29,shirt,0,1.17,0,player);
+oval(.42,.14,.28,shirt,0,.83,0,player);
+oval(.22,.11,.2,0xfff6ec,0,1.57,.03,player);
+cyl(.13,.14,.2,skin,0,1.67,0,player);
+oval(.13,.13,.035,0xffe3a7,0,1.29,.285,player);
+
+// 頭部
+const head=new THREE.Group();
+head.position.set(0,2.12,0);
+player.add(head);
+
+oval(.49,.51,.43,skin,0,0,0,head);
+
+for(const side of [-1,1]){
+  oval(.12,.17,.12,skin,side*.47,-.02,0,head);
+  oval(.055,.1,.055,0xe9aa9b,side*.53,-.02,.045,head);
+}
+
+// 立體髮型
+oval(.51,.43,.43,hair,0,.16,-.095,head);
+oval(.13,.28,.25,hair,-.39,.08,-.04,head);
+oval(.13,.28,.25,hair,.39,.08,-.04,head);
+
+for(let i=0;i<5;i++){
+  const f=oval(.145,.21,.13,
+    hair,-.3+i*.145,.3-(i%2)*.04,.28,head
+  );
+
+  f.rotation.z=-.35+i*.13;
+}
+
+// 眼睛、眉毛及腮紅
+const eyes=[];
+
+for(const side of [-1,1]){
+  const x=side*.17;
+  const eye=new THREE.Group();
+
+  eye.position.set(x,.005,.391);
+  head.add(eye);
+
+  oval(.115,.135,.045,0xfffdf8,0,0,0,eye);
+  oval(.075,.105,.035,0x594357,0,-.005,.035,eye);
+  oval(.042,.07,.022,0x332c3b,0,-.005,.06,eye);
+
+  ball(.026,0xffffff,-.024,.04,.075,eye);
+  ball(.012,0xffffff,.025,-.035,.076,eye);
+
+  eyes.push(eye);
+
+  const brow=oval(.095,.023,.025,hair,x,.185,.39,head);
+  brow.rotation.z=side*.12;
+
+  oval(.09,.045,.024,0xefa6a9,side*.29,-.14,.355,head);
+}
+
+oval(.055,.05,.055,skin,0,-.09,.425,head);
+oval(.065,.03,.018,0xb66d77,0,-.22,.385,head);
+oval(.04,.01,.02,0xfff3e9,0,-.21,.399,head);
+
+// 紅色帽子
+oval(.46,.22,.43,0xd9818a,0,.49,-.015,head);
+oval(.43,.055,.34,0xc96e7c,0,.35,.27,head);
+ball(.07,0xefabb4,0,.7,0,head);
+oval(.14,.09,.03,0xffeee0,0,.46,.39,head);
+
+// 背包與肩帶
+oval(.39,.43,.19,0xa98bc9,0,1.22,-.31,player);
+oval(.32,.24,.17,0xc6afe1,0,1.15,-.44,player);
+box(.35,.035,.025,0xffdeb0,0,1.28,-.595,player);
+
+for(const side of [-1,1]){
+  oval(.055,.39,.045,0x9376b7,side*.27,1.26,.246,player);
+}
+
+// 四肢關節
+const leftArm=new THREE.Group();
+const rightArm=new THREE.Group();
+const leftLeg=new THREE.Group();
+const rightLeg=new THREE.Group();
+
+leftArm.position.set(-.43,1.48,0);
+rightArm.position.set(.43,1.48,0);
+leftLeg.position.set(-.2,.81,0);
+rightLeg.position.set(.2,.81,0);
+
+player.add(leftArm,rightArm,leftLeg,rightLeg);
+
+for(const arm of [leftArm,rightArm]){
+  oval(.15,.2,.16,shirt,0,-.12,0,arm);
+  oval(.115,.19,.12,skin,0,-.36,0,arm);
+  oval(.14,.145,.13,skin,0,-.54,0,arm);
+}
+
+for(const leg of [leftLeg,rightLeg]){
+  oval(.17,.3,.16,pants,0,-.29,0,leg);
+  oval(.19,.14,.3,0xfff3e7,0,-.65,.09,leg);
+  oval(.195,.055,.3,0xd7c9ce,0,-.75,.09,leg);
+
+  for(let i=0;i<2;i++){
+    box(.19,.023,.045,0xc0afd3,0,-.53,.12+i*.07,leg);
+  }
+}
+
+/* 十、角色客製化與紀錄 */
+
+$("customButton").onclick=()=>{
+  if(state!=="town")return;
+
+  $("custom").style.display=
+    $("custom").style.display==="block"?"none":"block";
+};
+
+$("closeCustom").onclick=()=>{
+  $("custom").style.display="none";
+};
+
+document.querySelectorAll("[data-part]").forEach(b=>{
+  b.onclick=()=>{
+    const part=b.dataset.part;
+    const color=b.dataset.color;
+
+    if(part==="hair")hair.color.set(color);
+    if(part==="shirt")shirt.color.set(color);
+
+    try{
+      localStorage.setItem("town_"+part,color);
+    }catch(e){}
+  };
+});
+
+try{
+  const h=localStorage.getItem("town_hair");
+  const s=localStorage.getItem("town_shirt");
+  const score=localStorage.getItem("arcadeLastScore");
+
+  if(h)hair.color.set(h);
+  if(s)shirt.color.set(s);
+
+  if(score!==null){
+    $("scoreText").textContent="上次得分："+score+" / 3";
+  }
+}catch(e){}
+
+/* 十一、鍵盤與手機控制 */
+
+function clearKeys(){
+  Object.keys(keys).forEach(k=>keys[k]=false);
+}
+
+function normalize(k){
+  return k.length===1?k.toLowerCase():k;
+}
+
+window.addEventListener("keydown",e=>{
+  const k=normalize(e.key);
+
+  if(state!=="game"&&[
+    "ArrowUp","ArrowDown","ArrowLeft","ArrowRight",
+    "w","a","s","d","e"
+  ].includes(k)){
+    e.preventDefault();
+  }
+
+  keys[k]=true;
+
+  if(k==="e"&&!e.repeat)interact();
+});
+
+window.addEventListener("keyup",e=>{
+  keys[normalize(e.key)]=false;
+});
+
+window.addEventListener("blur",clearKeys);
+
+document.querySelectorAll("[data-key]").forEach(b=>{
+  b.addEventListener("pointerdown",e=>{
+    e.preventDefault();
+    b.setPointerCapture(e.pointerId);
+    keys[b.dataset.key]=true;
+  });
+
+  const release=()=>keys[b.dataset.key]=false;
+
+  b.addEventListener("pointerup",release);
+  b.addEventListener("pointercancel",release);
+  b.addEventListener("lostpointercapture",release);
+});
+
+$("openButton").onclick=interact;
+
+/* 十二、碰撞偵測 */
+
+function canMove(x,z){
+  const r=.43;
+
+  if(x<-19.2||x>19.2||z<-19.2||z>19.2){
+    return false;
+  }
+
+  for(const c of colliders){
+    if(
+      x+r>c.minX&&x-r<c.maxX&&
+      z+r>c.minZ&&z-r<c.maxZ
+    ){
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/* 十三、人物走路與眨眼動畫 */
+
+let blink=0;
+
+function animatePlayer(moving,dt,running=false){
+  blink=(blink+dt)%3.8;
+
+  let eyeScale=1;
+
+  if(blink>3.6){
+    eyeScale=Math.max(
+      .08,
+      Math.abs(Math.cos((blink-3.6)/.2*Math.PI))
+    );
+  }
+
+  eyes.forEach(e=>e.scale.y=eyeScale);
+
+  if(moving){
+    walkTime+=dt*(running?15:10);
+
+    const swing=Math.sin(walkTime)*.6;
+
+    leftArm.rotation.x=swing;
+    rightArm.rotation.x=-swing;
+    leftLeg.rotation.x=-swing;
+    rightLeg.rotation.x=swing;
+
+    player.position.y=Math.abs(Math.sin(walkTime))*.055;
+    head.rotation.z=Math.sin(walkTime)*.035;
+
+  }else{
+    for(const limb of [
+      leftArm,rightArm,leftLeg,rightLeg
+    ]){
+      limb.rotation.x*=Math.exp(-12*dt);
+    }
+
+    player.position.y*=Math.exp(-12*dt);
+    head.rotation.z*=Math.exp(-8*dt);
+  }
+}
+
+function updatePlayer(dt){
+  if(keys.ArrowLeft||keys.a)facing+=2.5*dt;
+  if(keys.ArrowRight||keys.d)facing-=2.5*dt;
+
+  player.rotation.y=facing;
+
+  let d=0;
+
+  if(keys.ArrowUp||keys.w)d++;
+  if(keys.ArrowDown||keys.s)d--;
+
+  const dx=Math.sin(facing)*d*4.6*dt;
+  const dz=Math.cos(facing)*d*4.6*dt;
+
+  let moving=false;
+
+  if(Math.abs(dx)>.00001&&canMove(
+    player.position.x+dx,player.position.z
+  )){
+    player.position.x+=dx;
+    moving=true;
+  }
+
+  if(Math.abs(dz)>.00001&&canMove(
+    player.position.x,player.position.z+dz
+  )){
+    player.position.z+=dz;
+    moving=true;
+  }
+
+  animatePlayer(moving,dt);
+}
+
+/* 十四、第三人稱跟隨相機 */
+
+function updateCamera(dt,instant=false){
+  const pos=new THREE.Vector3(
+    player.position.x-Math.sin(facing)*8,
+    player.position.y+5.5,
+    player.position.z-Math.cos(facing)*8
+  );
+
+  // 避免相機穿入建築
+  if(state==="town"){
+    const target=new THREE.Vector3(
+      player.position.x,1.8,player.position.z
+    );
+
+    const direction=pos.clone().sub(target);
+    const distance=direction.length();
+
+    direction.normalize();
+
+    const ray=new THREE.Raycaster(
+      target,direction,.5,distance
+    );
+
+    const obstacles=scene.children.filter(o=>o!==player);
+    const hits=ray.intersectObjects(obstacles,true);
+
+    if(hits.length){
+      pos.copy(target).addScaledVector(
+        direction,Math.max(.6,hits[0].distance-.3)
+      );
+    }
+  }
+
+  if(instant)camera.position.copy(pos);
+  else camera.position.lerp(pos,1-Math.exp(-8*dt));
+
+  camera.lookAt(
+    player.position.x+Math.sin(facing)*.8,
+    1.7,
+    player.position.z+Math.cos(facing)*.8
+  );
+}
+
+/* 十五、即時小地圖 */
+
+const ctx=$("map").getContext("2d");
+
+function updateMap(){
+  ctx.fillStyle="#c0d8ad";
+  ctx.fillRect(0,0,160,160);
+
+  ctx.fillStyle="#b6b4ba";
+  ctx.fillRect(0,68,160,24);
+  ctx.fillRect(68,0,24,160);
+
+  const locations=[
+    [-11,-10,"#e8afc2"],
+    [-11,11,"#eacb8a"],
+    [11,11,"#9ac7b5"],
+    [11,-10,"#9674bf"]
+  ];
+
+  locations.forEach(h=>{
+    ctx.fillStyle=h[2];
+    ctx.fillRect((h[0]+20)*4-14,(h[1]+20)*4-14,28,28);
+  });
+
+  ctx.fillStyle="white";
+  ctx.font="bold 10px sans-serif";
+  ctx.textAlign="center";
+
+  ctx.fillText("GAME",(shopX+20)*4,(shopZ+20)*4+4);
+
+  ctx.save();
+  ctx.translate(
+    (player.position.x+20)*4,
+    (player.position.z+20)*4
+  );
+
+  ctx.rotate(-facing);
+  ctx.fillStyle="#e47789";
+  ctx.strokeStyle="white";
+  ctx.lineWidth=2;
+
+  ctx.beginPath();
+  ctx.moveTo(0,8);
+  ctx.lineTo(-5,-5);
+  ctx.lineTo(5,-5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
+/* 十六、電玩店門口互動 */
+
+function nearDoor(){
+  return Math.hypot(
+    player.position.x-shopX,
+    player.position.z-doorZ
+  )<=2.1&&player.position.z>doorZ;
+}
+
+const enterStart=new THREE.Vector3();
+
+function ease(t){
+  t=Math.max(0,Math.min(1,t));
+  return t*t*(3-2*t);
+}
+
+function interact(){
+  if(state!=="town"||!nearDoor())return;
+  if($("result").style.display==="block")return;
+
+  $("custom").style.display="none";
+
+  state="entering";
+  animationTime=0;
+
+  enterStart.copy(player.position);
+  clearKeys();
+
+  $("hint").textContent="正在打開電玩店…";
+}
+
+/* 十七、門旋轉打開後，主角走進店內 */
+
+function updateEntering(dt){
+  animationTime+=dt;
+
+  if(animationTime<.6){
+    const t=ease(animationTime/.6);
+
+    player.position.x=THREE.MathUtils.lerp(
+      enterStart.x,shopX,t
+    );
+
+    player.position.z=THREE.MathUtils.lerp(
+      enterStart.z,doorZ+1,t
+    );
+
+    facing=Math.PI;
+    player.rotation.y=facing;
+    animatePlayer(true,dt);
+
+  }else if(animationTime<1.5){
+    player.position.x=shopX;
+    player.position.z=doorZ+1;
+
+    arcadeDoor.rotation.y=
+      Math.PI/2*ease((animationTime-.6)/.9);
+
+    animatePlayer(false,dt);
+
+  }else if(animationTime<2.6){
+    arcadeDoor.rotation.y=Math.PI/2;
+
+    player.position.x=shopX;
+    player.position.z=THREE.MathUtils.lerp(
+      doorZ+1,doorZ-1.6,
+      ease((animationTime-1.5)/1.1)
+    );
+
+    animatePlayer(true,dt);
+
+  }else{
+    showGame();
+  }
+}
+
+/* 十八、切換到 p5.js 闖關遊戲 */
+
+const frame=$("gameFrame");
+
+function showGame(){
+  state="game";
+  clearKeys();
+
+  $("missionText").textContent="挑戰三位關主";
+  $("gameScreen").style.display="block";
+
+  frame.onload=()=>{
+    if(state==="game")frame.contentWindow.focus();
+  };
+
+  // 將外面角色的造型傳入遊戲
+  const params=new URLSearchParams({
+    hair:"#"+hair.color.getHexString(),
+    shirt:"#"+shirt.color.getHexString()
+  });
+
+  frame.src="./game/index.html?"+params.toString();
+}
+
+/* 十九、接收子遊戲的闖關成果 */
+
+window.addEventListener("message",e=>{
+  if(e.source!==frame.contentWindow)return;
+  if(e.origin!==location.origin)return;
+
+  const d=e.data;
+
+  if(!d||typeof d!=="object")return;
+  if(state!=="game")return;
+
+  if(d.type==="GAME_PROGRESS"){
+    const score=Number(d.score);
+
+    if(Number.isInteger(score)&&score>=0&&score<=3){
+      $("scoreText").textContent="目前得分："+score+" / 3";
+      $("progress").style.width=(score/3*100)+"%";
+    }
+  }
+
+  // 必須完成全部關卡並抵達出口才能返回
+  if(
+    d.type==="GAME_COMPLETE"&&
+    d.completed===true&&
+    d.completedNPCs===3&&
+    d.score===3
+  ){
+    finishGame(d.score);
+  }
+});
+
+function finishGame(score){
+  if(state!=="game")return;
+
+  finalScore=score;
+  completed=true;
+
+  try{
+    localStorage.setItem("arcadeLastScore",String(score));
+  }catch(e){}
+
+  $("gameScreen").style.display="none";
+
+  frame.src="about:blank";
+  clearKeys();
+
+  player.position.set(shopX,0,doorZ-1.6);
+
+  facing=0;
+  player.rotation.y=facing;
+
+  arcadeDoor.rotation.y=Math.PI/2;
+
+  animationTime=0;
+  state="exiting";
+
+  camera.position.set(shopX+4,4,doorZ+6);
+}
+
+/* 二十、從電玩店跑出來 */
+
+function updateExiting(dt){
+  animationTime+=dt;
+
+  if(animationTime<1.5){
+    player.position.x=shopX;
+
+    player.position.z=THREE.MathUtils.lerp(
+      doorZ-1.6,doorZ+3,
+      ease(animationTime/1.5)
+    );
+
+    animatePlayer(true,dt,true);
+
+    $("hint").textContent="成功完成所有挑戰！";
+
+    camera.lookAt(
+      player.position.x,1.7,player.position.z
+    );
+
+  }else if(animationTime<2.25){
+    player.position.z=doorZ+3;
+
+    arcadeDoor.rotation.y=Math.PI/2*
+      (1-ease((animationTime-1.5)/.75));
+
+    animatePlayer(false,dt);
+
+  }else{
+    arcadeDoor.rotation.y=0;
+    state="town";
+
+    $("missionText").textContent="🏆 全部闖關完成";
+    $("scoreText").textContent="目前得分："+finalScore+" / 3";
+    $("progress").style.width="100%";
+
+    $("resultScore").textContent=finalScore+" / 3 分";
+    $("result").style.display="block";
+
+    celebrate();
+  }
+}
+
+/* 二十一、慶祝紙花 */
+
+function celebrate(){
+  const colors=[
+    "#efa6c4","#a9d5ba","#f2d58f",
+    "#bca1e0","#96c7e7"
+  ];
+
+  for(let i=0;i<65;i++){
+    const p=document.createElement("div");
+
+    p.className="confetti";
+    p.style.left=Math.random()*100+"vw";
+    p.style.background=colors[i%colors.length];
+    p.style.animationDelay=Math.random()+"s";
+
+    document.body.appendChild(p);
+
+    setTimeout(()=>p.remove(),5000);
+  }
+}
+
+$("closeResult").onclick=()=>{
+  $("result").style.display="none";
+  clearKeys();
+};
+
+/* 二十二、響應式畫面 */
+
+window.addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+});
+
+/* 二十三、遊戲主動畫迴圈 */
+
+updateCamera(0,true);
+
+function animate(){
+  requestAnimationFrame(animate);
+
+  const dt=Math.min(clock.getDelta(),.05);
+
+  if(state==="game")return;
+
+  if(state==="town"){
+    const customizing=$("custom").style.display==="block";
+    const showingResult=$("result").style.display==="block";
+
+    if(!customizing&&!showingResult){
+      updatePlayer(dt);
+    }else{
+      animatePlayer(false,dt);
+    }
+
+    if(customizing){
+      const front=new THREE.Vector3(
+        player.position.x+Math.sin(facing)*5,
+        3.1,
+        player.position.z+Math.cos(facing)*5
+      );
+
+      camera.position.lerp(front,.08);
+      camera.lookAt(player.position.x,1.6,player.position.z);
+    }
+
+    $("hint").textContent=nearDoor()
+      ?"🎮 按 E 或開門按鈕進入電玩店"
+      :completed
+        ?"🏆 任務完成！繼續探索小鎮吧！"
+        :"找到紫色電玩店，挑戰三位關主！";
+  }
+
+  if(state==="entering")updateEntering(dt);
+  if(state==="exiting")updateExiting(dt);
+
+  if(state==="game")return;
+
+  if(
+    state!=="exiting"&&
+    $("custom").style.display!=="block"
+  ){
+    updateCamera(dt);
+  }
+
+  updateMap();
+  renderer.render(scene,camera);
+}
+
+animate();
+
+</script>
+</body>
+</html>
